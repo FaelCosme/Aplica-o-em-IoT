@@ -14,11 +14,13 @@
 #define VEL_AUTO         1000.0
 #define ACCEL_AUTO       800.0
 #define ACCEL_JOG        1500.0
+#define CURSO_MAX_PASSOS 10000L
+#define PASSOS_DEMO_POR_METRO 200L // escala ilustrativa no Wokwi
 
 // ===== Tempos =====
 #define TEMPO_LONGO      2000      // ms de pressão no btn1 para virar "longo"
 #define DEBOUNCE_MS      50        // ms de estabilização dos botões
-#define INTERVALO_SAVE   800       // ms mínimo entre dois salvamentos
+#define INTERVALO_SALVAMENTO   800       // ms mínimo entre dois salvamentos
 #define INTERVALO_PUB_HA 500       // ms entre publicações no Home Assistant
 
 // ===== NVS =====
@@ -30,8 +32,25 @@
 
 // ===== MQTT / Home Assistant =====
 #define MQTT_BROKER_ADDR IPAddress(0,0,0,0) //IP do broker MQTT
-#define MQTT_USERNAME    "SeuUsuarioMQTT"
-#define MQTT_PASSWORD    "SuaSenhaMQTT"
+#if __has_include("mqtt_local.h")
+#include "mqtt_local.h"
+#else
+#define MQTT_USERNAME nullptr
+#define MQTT_PASSWORD nullptr
+#endif
 
 #define HA_DEVICE_ID     "esp32_cortina_01"
 #define HA_DEVICE_NAME   "ESP32 Cortina"
+
+// ===== Sensores e seletores =====
+#define PINO_PIR          27
+#define PINO_LDR          34
+#define PINO_BTN_LUZ      25
+#define PINO_BTN_TAMANHO  26
+#define LUZ_LIMIAR_ESCURO 35
+#define LUZ_LIMIAR_CLARO  65
+#define LUZ_AMOSTRA_MS    100UL
+#define LUZ_CONFIRMACAO_MS 400UL
+#define PINO_ULTRASSOM_TRIG 32
+#define PINO_ULTRASSOM_ECHO 33
+#define DISTANCIA_OBSTACULO_CM 20

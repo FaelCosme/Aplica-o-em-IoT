@@ -4,12 +4,12 @@
 
 static AccelStepper stepper(AccelStepper::DRIVER, PINO_STEP, PINO_DIR);
 
-void motorInit() {
+void inicializarMotor() {
   stepper.setMaxSpeed(VEL_AUTO);
   stepper.setAcceleration(ACCEL_AUTO);
 }
 
-void motorUpdate() {
+void atualizarMotor() {
   stepper.run();
 }
 
@@ -33,12 +33,8 @@ void motorJog(int direcao) {
   }
 }
 
-void motorJogParar() {
-  stepper.setMaxSpeed(VEL_JOG);
-  stepper.setAcceleration(ACCEL_JOG);
-  if (stepper.distanceToGo() != 0) {
-    stepper.moveTo(stepper.currentPosition());
-  }
+void motorPararImediatamente() {
+  stepper.setCurrentPosition(stepper.currentPosition());
 }
 
 void motorParar() {
@@ -49,10 +45,13 @@ long motorPosicaoAtual() {
   return stepper.currentPosition();
 }
 
-void motorSetPosicao(long pos) {
+void motorDefinirPosicao(long pos) {
   stepper.setCurrentPosition(pos);
 }
 
 bool motorEmMovimento() {
   return stepper.distanceToGo() != 0;
+}
+bool motorFechando() {
+  return stepper.speed() < 0 || stepper.distanceToGo() < 0;
 }

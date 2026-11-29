@@ -1,7 +1,7 @@
 #pragma once
 
-void botoesInit();
-void botoesUpdate();            // chamar dentro do loop()
+void inicializarBotoes();
+void atualizarBotoes();         // chamar dentro do loop()
 
 // btn1
 bool btn1Apertou();             // borda de pressão (uma vez por toque)
@@ -13,3 +13,6 @@ bool btn2Pressionado();
 
 // btnSave
 bool btnSaveApertou();
+
+bool btnLuzApertou();
+bool btnTamanhoApertou();

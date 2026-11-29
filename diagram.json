@@ -3,6 +3,11 @@
   "author": "Rafael Silva",
   "editor": "wokwi",
   "parts": [
+    { "type": "wokwi-hc-sr04", "id": "ultrassom", "top": -285, "left": -175, "attrs": { "distance": "100" } },
+    { "type": "wokwi-pir-motion-sensor", "id": "pir", "top": -140, "left": -175, "attrs": {} },
+    { "type": "wokwi-photoresistor-sensor", "id": "ldr", "top": -26, "left": -185, "attrs": {} },
+    { "type": "wokwi-pushbutton", "id": "btnLuz", "top": 253, "left": 396.7, "attrs": { "color": "yellow", "label": "Luz" } },
+    { "type": "wokwi-pushbutton", "id": "btnTamanho", "top": 253, "left": 518.4, "attrs": { "color": "white", "label": "Tamanho" } },
     { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
     {
       "type": "wokwi-stepper-motor",
@@ -24,14 +29,14 @@
       "id": "btn1",
       "top": 100,
       "left": 396.7,
-      "attrs": { "color": "red", "xray": "1", "bounce": "1" }
+      "attrs": { "color": "red", "xray": "1", "bounce": "1", "label": "Abrir" }
     },
     {
       "type": "wokwi-pushbutton",
       "id": "btn2",
       "top": 160,
       "left": 396.7,
-      "attrs": { "color": "green", "xray": "1", "bounce": "1" }
+      "attrs": { "color": "green", "xray": "1", "bounce": "1", "label": "Fechar" }
     },
     {
       "type": "wokwi-resistor",
@@ -54,10 +59,24 @@
       "id": "btn3",
       "top": 121.4,
       "left": 518.4,
-      "attrs": { "color": "blue", "xray": "1" }
+      "attrs": { "color": "blue", "xray": "1", "label": "Salvar" }
     }
   ],
   "connections": [
+    [ "ultrassom:VCC", "esp:5V", "red", [] ],
+    [ "ultrassom:GND", "esp:GND.1", "black", [] ],
+    [ "ultrassom:TRIG", "esp:32", "green", [] ],
+    [ "ultrassom:ECHO", "esp:33", "blue", [] ],
+    [ "pir:VCC", "esp:5V", "red", [] ],
+    [ "pir:GND", "esp:GND.1", "black", [] ],
+    [ "pir:OUT", "esp:27", "green", [] ],
+    [ "ldr:VCC", "esp:3V3", "red", [] ],
+    [ "ldr:GND", "esp:GND.1", "black", [] ],
+    [ "ldr:AO", "esp:34", "green", [] ],
+    [ "btnLuz:1.l", "esp:25", "green", [] ],
+    [ "btnLuz:2.r", "esp:GND.1", "black", [] ],
+    [ "btnTamanho:1.l", "esp:26", "green", [] ],
+    [ "btnTamanho:2.r", "esp:GND.1", "black", [] ],
     [ "esp:TX", "$serialMonitor:RX", "", [] ],
     [ "esp:RX", "$serialMonitor:TX", "", [] ],
     [ "drv1:1B", "stepper1:B-", "green", [ "v0" ] ],

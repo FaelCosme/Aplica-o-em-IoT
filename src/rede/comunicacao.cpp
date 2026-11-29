@@ -5,48 +5,57 @@
 
 static WiFiClient client;
 static HADevice device(HA_DEVICE_ID);
-static HAMqtt mqtt(client, device);
+static HAMqtt mqtt(client, device, 11);
 
-static HACover cover("esp32_cortina_01_cover");
+static HACover cover("esp32_cortina_01_cover", HACover::PositionFeature);
 static HASwitch switchAprendizado("esp32_cortina_01_learning");
+static HABinarySensor sensorMovimento("esp32_cortina_01_motion");
+static HASensorNumber sensorLuminosidade("esp32_cortina_01_light");
+static HASensor sensorModoLuz("esp32_cortina_01_light_mode");
+static HASensorNumber sensorTamanho("esp32_cortina_01_simulated_size");
+static HASensorNumber sensorDistancia("esp32_cortina_01_distance");
+static HABinarySensor sensorObstaculo("esp32_cortina_01_obstacle");
+static HAButton botoesTamanho[] = {
+  HAButton("esp32_cortina_01_size_1m"),
+  HAButton("esp32_cortina_01_size_2m"),
+  HAButton("esp32_cortina_01_size_3m")
+};
+static const char* ultimoModoLuz = nullptr;
 
 static CallbackComandoHA callbackExterno = nullptr;
+static unsigned long ultimaTentativaWiFi = 0;
+static bool wifiEstavaConectado = false;
+static bool aprendizadoPublicado = false;
+static HACover::CoverState estadoCortina = HACover::StateUnknown;
 
 // ---------- Callbacks do HA ----------
 
 static void onCoverCommand(HACover::CoverCommand cmd, HACover* sender) {
   if (!callbackExterno) return;
   switch (cmd) {
-    case HACover::CommandOpen:  callbackExterno("OPEN",  -1); break;
-    case HACover::CommandClose: callbackExterno("CLOSE", -1); break;
-    case HACover::CommandStop:  callbackExterno("STOP",  -1); break;
+    case HACover::CommandOpen:  callbackExterno("ABERTO",  -1); break;
+    case HACover::CommandClose: callbackExterno("FECHADO", -1); break;
+    case HACover::CommandStop:  callbackExterno("PARADO",  -1); break;
   }
   (void)sender;
 }
 
-// onPosition removido — não existe nesta versão da ArduinoHA.
-// A posição é publicada periodicamente via comunicacaoPublicarPosicao().
+// Esta versão da ArduinoHA não oferece callback para o comando de posição.
+// A posição atual é publicada periodicamente via comunicacaoPublicarPosicao().
 
-static void onLearningSwitch(bool state, HASwitch* sender) {
+static void onSwitchCommand(bool estado, HASwitch*) {
   if (callbackExterno) {
-    callbackExterno(state ? "LEARNING_ON" : "LEARNING_OFF", -1);
+    callbackExterno(estado ? "APRENDIZADO_LIGADO" : "APRENDIZADO_DESLIGADO", -1);
   }
-  sender->setState(state);
 }
 
 // ---------- API pública ----------
 
-void comunicacaoInit() {
+void inicializarComunicacao() {
   // ----- Wi-Fi -----
+  WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  Serial.print("Conectando Wi-Fi");
-  while (WiFi.status() != WL_CONNECTED) {
-    Serial.print(".");
-    delay(500);
-  }
-  Serial.println();
-  Serial.print("Wi-Fi OK. IP: ");
-  Serial.println(WiFi.localIP());
+  Serial.println("Conectando Wi-Fi...");
 
   // ----- Device -----
   device.setName(HA_DEVICE_NAME);
@@ -66,25 +75,86 @@ void comunicacaoInit() {
   // ----- Switch de aprendizado -----
   switchAprendizado.setName("Modo Aprendizado");
   switchAprendizado.setIcon("mdi:cog");
-  switchAprendizado.onCommand(onLearningSwitch);
+  switchAprendizado.onCommand(onSwitchCommand);
+
+  sensorMovimento.setName("Movimento");
+  sensorMovimento.setDeviceClass("motion");
+  sensorLuminosidade.setName("Luminosidade relativa");
+  sensorLuminosidade.setUnitOfMeasurement("%");
+  sensorModoLuz.setName("Modo de abertura por luz");
+  sensorTamanho.setName("Tamanho simulado do varao");
+  sensorTamanho.setUnitOfMeasurement("m");
+
+  sensorDistancia.setName("Distancia do obstaculo");
+  sensorDistancia.setDeviceClass("distance");
+  sensorDistancia.setUnitOfMeasurement("cm");
+  sensorObstaculo.setName("Obstaculo no caminho");
+  sensorObstaculo.setDeviceClass("obstruction");
+
+  const char* nomesTamanho[] = {"Selecionar 1 m", "Selecionar 2 m", "Selecionar 3 m"};
+  for (unsigned int i = 0; i < sizeof(botoesTamanho) / sizeof(botoesTamanho[0]); ++i) {
+    botoesTamanho[i].setName(nomesTamanho[i]);
+    botoesTamanho[i].onCommand([](HAButton* sender) {
+      if (callbackExterno) callbackExterno("TAMANHO", sender - botoesTamanho + 1);
+    });
+  }
 
   // ----- MQTT -----
   mqtt.onConnected([]() {
-  Serial.println("✅ Conectado ao broker MQTT!");
-});
+    ultimoModoLuz = nullptr;
+    Serial.println("Conectado ao broker MQTT!");
+  });
+
+  mqtt.onDisconnected([]() {
+    Serial.println("Conexao MQTT perdida!");
+  });
+
   mqtt.begin(MQTT_BROKER_ADDR, MQTT_USERNAME, MQTT_PASSWORD);
 }
 
-void comunicacaoUpdate() {
-  mqtt.loop();
+void atualizarComunicacao() {
+  const unsigned long agora = millis();
+  const bool wifiConectado = (WiFi.status() == WL_CONNECTED);
+
+  if (!wifiConectado) {
+    if (wifiEstavaConectado) {
+      Serial.println("Conexao Wi-Fi perdida!");
+    }
+
+    if (agora - ultimaTentativaWiFi >= 5000) {
+      ultimaTentativaWiFi = agora;
+      Serial.println("Reconectando Wi-Fi...");
+      WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    }
+  } else {
+    if (!wifiEstavaConectado) {
+      Serial.print("Wi-Fi conectado. IP: ");
+      Serial.println(WiFi.localIP());
+    }
+
+    mqtt.loop();
+    if (estadoCortina != HACover::StateUnknown) cover.setState(estadoCortina);
+    switchAprendizado.setState(aprendizadoPublicado);
+  }
+
+  wifiEstavaConectado = wifiConectado;
 }
 
 void comunicacaoPublicarEstado(const char* estado) {
-  if      (strcmp(estado, "open")    == 0) cover.setCurrentState(HACover::StateOpen);
-  else if (strcmp(estado, "closed")  == 0) cover.setCurrentState(HACover::StateClosed);
-  else if (strcmp(estado, "opening") == 0) cover.setCurrentState(HACover::StateOpening);
-  else if (strcmp(estado, "closing") == 0) cover.setCurrentState(HACover::StateClosing);
-  else                                     cover.setCurrentState(HACover::StateStopped);
+  if (strcmp(estado, "aberto") == 0)
+    estadoCortina = HACover::StateOpen;
+
+  else if (strcmp(estado, "fechado") == 0)
+    estadoCortina = HACover::StateClosed;
+
+  else if (strcmp(estado, "abrindo") == 0)
+    estadoCortina = HACover::StateOpening;
+
+  else if (strcmp(estado, "fechando") == 0)
+    estadoCortina = HACover::StateClosing;
+
+  else
+    estadoCortina = HACover::StateStopped;
 }
 
 void comunicacaoPublicarPosicao(int posicao) {
@@ -93,6 +163,19 @@ void comunicacaoPublicarPosicao(int posicao) {
   cover.setPosition(posicao);   // método disponível nesta versão
 }
 
-void comunicacaoSetCallback(CallbackComandoHA cb) {
+void comunicacaoPublicarAprendizado(bool ativo) {
+  aprendizadoPublicado = ativo;
+}
+
+void comunicacaoDefinirCallback(CallbackComandoHA cb) {
   callbackExterno = cb;
+}
+void comunicacaoPublicarAmbiente(bool movimento, int luminosidade, const char* modo, int tamanho,
+                                int distancia, bool obstaculo) {
+  sensorMovimento.setState(movimento);
+  sensorLuminosidade.setValue(static_cast<uint8_t>(luminosidade));
+  sensorTamanho.setValue(static_cast<uint8_t>(tamanho));
+  if (distancia >= 0) sensorDistancia.setValue(static_cast<uint16_t>(distancia));
+  sensorObstaculo.setState(obstaculo);
+  if (modo != ultimoModoLuz && sensorModoLuz.setValue(modo)) ultimoModoLuz = modo;
 }

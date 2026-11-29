@@ -1,7 +1,8 @@
 #pragma once
 
-void posicoesInit();
+void inicializarPosicoes();
+bool posicoesValidas();
 long posicoesAberta();
 long posicoesFechada();
-void posicoesSalvarAberta(long v);
-void posicoesSalvarFechada(long v);
+bool posicoesSalvar(long aberta, long fechada);
+bool posicoesSelecionarTamanho(int metros);

@@ -12,6 +12,8 @@ struct Debounce {
 static Debounce d1    = { false, false, 0, false };
 static Debounce d2    = { false, false, 0, false };
 static Debounce dSave = { false, false, 0, false };
+static Debounce dLuz = {};
+static Debounce dTamanho = {};
 
 static void updateDebounce(int pino, Debounce &d) {
   bool leitura = (digitalRead(pino) == LOW);
@@ -32,16 +34,20 @@ static bool consumeEdgeDown(Debounce &d) {
   return false;
 }
 
-void botoesInit() {
+void inicializarBotoes() {
   pinMode(PINO_BTN1,    INPUT_PULLUP);
   pinMode(PINO_BTN2,    INPUT_PULLUP);
   pinMode(PINO_BTNSAVE, INPUT_PULLUP);
+  pinMode(PINO_BTN_LUZ, INPUT_PULLUP);
+  pinMode(PINO_BTN_TAMANHO, INPUT_PULLUP);
 }
 
-void botoesUpdate() {
+void atualizarBotoes() {
   updateDebounce(PINO_BTN1,    d1);
   updateDebounce(PINO_BTN2,    d2);
   updateDebounce(PINO_BTNSAVE, dSave);
+  updateDebounce(PINO_BTN_LUZ, dLuz);
+  updateDebounce(PINO_BTN_TAMANHO, dTamanho);
 }
 
 bool btn1Apertou()     { return consumeEdgeDown(d1); }
@@ -51,3 +57,6 @@ bool btn2Apertou()     { return consumeEdgeDown(d2); }
 bool btn2Pressionado() { return d2.estado; }
 
 bool btnSaveApertou()  { return consumeEdgeDown(dSave); }
+
+bool btnLuzApertou() { return consumeEdgeDown(dLuz); }
+bool btnTamanhoApertou() { return consumeEdgeDown(dTamanho); }
