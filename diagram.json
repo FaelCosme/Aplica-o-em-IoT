@@ -60,7 +60,13 @@
       "top": 121.4,
       "left": 518.4,
       "attrs": { "color": "blue", "xray": "1", "label": "Salvar" }
-    }
+    },
+    {"type": "wokwi-text", "id": "textoUltrassom", "top": -319, "left": -175, "attrs": {"text": "HC-SR04 · Proximidade"}},
+    {"type": "wokwi-text", "id": "textoPir", "top": -174, "left": -175, "attrs": {"text": "PIR · Movimento"}},
+    {"type": "wokwi-text", "id": "textoLdr", "top": -60, "left": -185, "attrs": {"text": "LDR · Luminosidade"}},
+    {"type": "wokwi-text", "id": "textoEsp", "top": -34, "left": 0, "attrs": {"text": "ESP32"}},
+    {"type": "wokwi-text", "id": "textoMotor", "top": -241, "left": 164.08, "attrs": {"text": "Motor de passo"}},
+    {"type": "wokwi-text", "id": "textoDriver", "top": 112, "left": 220, "attrs": {"text": "Driver A4988"}}
   ],
   "connections": [
     [ "ultrassom:VCC", "esp:5V", "red", [] ],
