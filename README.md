@@ -2,6 +2,39 @@
 
 O ESP32 controla a cortina pelo driver A4988, pelos botões locais e pelo Home Assistant via MQTT.
 
+## Problema
+
+Ajustar uma cortina manual exige que o usuário vá até a janela sempre que quiser mudar a iluminação ou a privacidade do ambiente. A cortina automatizada permite abrir e fechar pelo Home Assistant ou pelos botões locais. Também pode reagir a mudanças de luminosidade conforme o modo selecionado.
+
+## Equipamentos e funções
+
+| Equipamento | Função no projeto |
+| --- | --- |
+| ESP32 | Executa o firmware, lê os sensores e botões, controla o motor e se comunica com o Home Assistant via Wi-Fi e MQTT. |
+| Driver A4988 | Recebe os sinais de passo e direção do ESP32 e aciona o motor. |
+| Motor de passo | Movimenta a cortina para abrir ou fechar. |
+| Sensor PIR | Detecta movimento no ambiente e pode acionar a abertura automática. |
+| Módulo LDR | Mede a luminosidade relativa para automatizar a abertura e o fechamento conforme o modo selecionado. |
+| Sensor ultrassônico HC-SR04 | Mede a distância até um objeto no caminho da cortina. O firmware usa essa leitura para bloquear ou interromper o fechamento. |
+| Botões Abrir, Fechar e Salvar | Abrir e Fechar comandam a cortina localmente. No modo de aprendizado, esses dois botões movimentam o motor e Salvar registra os limites do curso. |
+| Botões Luz e Tamanho | Luz alterna os modos de automação por luminosidade. Tamanho seleciona o curso simulado da cortina. |
+
+## Software e organização do código
+
+O firmware do ESP32 foi escrito em C++ com o framework Arduino e é compilado com o PlatformIO. O circuito pode ser simulado no Wokwi com o arquivo [`diagram.json`](diagram.json).
+
+| Arquivo ou módulo | Responsabilidade |
+| --- | --- |
+| [`src/main.cpp`](src/main.cpp) | Coordena os comandos locais e remotos, as regras de automação e a interrupção do fechamento ao detectar um obstáculo. |
+| [`src/hardware/`](src/hardware/) | Lê os botões, o PIR, o LDR e o HC-SR04. Usa a biblioteca AccelStepper para controlar o motor de passo pelo A4988. |
+| [`src/logica/`](src/logica/) | Gerencia a calibração do curso e grava os limites de abertura e fechamento na memória do ESP32. |
+| [`src/rede/comunicacao.cpp`](src/rede/comunicacao.cpp) | Conecta o ESP32 ao Wi-Fi e usa a biblioteca ArduinoHA para receber comandos e publicar o estado da cortina e as leituras dos sensores via MQTT. |
+| [`include/config.h`](include/config.h) | Define os pinos, os parâmetros de movimento, os limiares dos sensores e a configuração de rede. |
+
+### Home Assistant na máquina virtual
+
+No ambiente usado neste projeto, o Home Assistant roda em uma máquina virtual e oferece a interface de controle e monitoramento da cortina. O ESP32 e o Home Assistant trocam mensagens por meio de um broker MQTT acessível a ambos. O endereço definido em `include/config.h` deve apontar para o broker usado nessa instalação.
+
 ## Curso padrão e calibração opcional
 
 Na primeira execução, o firmware usa 0 passos para a posição fechada e 200 passos para a aberta. Ao ligar ou reiniciar, o firmware assume que a cortina está fechada e aceita comandos imediatamente.
