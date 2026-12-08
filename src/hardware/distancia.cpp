@@ -61,7 +61,3 @@ void atualizarDistancia(unsigned long agora) {
 }
 
 int distanciaCentimetros() { return distancia; }
-
-bool obstaculoDetectado() {
-  return distancia >= 0 && distancia <= DISTANCIA_OBSTACULO_CM;
-}

@@ -14,7 +14,7 @@ static HASensorNumber sensorLuminosidade("esp32_cortina_01_light");
 static HASensor sensorModoLuz("esp32_cortina_01_light_mode");
 static HASensorNumber sensorTamanho("esp32_cortina_01_simulated_size");
 static HASensorNumber sensorDistancia("esp32_cortina_01_distance");
-static HABinarySensor sensorObstaculo("esp32_cortina_01_obstacle");
+static HABinarySensor sensorProximidade("esp32_cortina_01_obstacle");
 static HAButton botoesTamanho[] = {
   HAButton("esp32_cortina_01_size_1m"),
   HAButton("esp32_cortina_01_size_2m"),
@@ -85,11 +85,10 @@ void inicializarComunicacao() {
   sensorTamanho.setName("Tamanho simulado do varao");
   sensorTamanho.setUnitOfMeasurement("m");
 
-  sensorDistancia.setName("Distancia do obstaculo");
+  sensorDistancia.setName("Distancia de proximidade");
   sensorDistancia.setDeviceClass("distance");
   sensorDistancia.setUnitOfMeasurement("cm");
-  sensorObstaculo.setName("Obstaculo no caminho");
-  sensorObstaculo.setDeviceClass("obstruction");
+  sensorProximidade.setName("Mao proxima");
 
   const char* nomesTamanho[] = {"Selecionar 1 m", "Selecionar 2 m", "Selecionar 3 m"};
   for (unsigned int i = 0; i < sizeof(botoesTamanho) / sizeof(botoesTamanho[0]); ++i) {
@@ -171,11 +170,11 @@ void comunicacaoDefinirCallback(CallbackComandoHA cb) {
   callbackExterno = cb;
 }
 void comunicacaoPublicarAmbiente(bool movimento, int luminosidade, const char* modo, int tamanho,
-                                int distancia, bool obstaculo) {
+                                int distancia, bool maoProxima) {
   sensorMovimento.setState(movimento);
   sensorLuminosidade.setValue(static_cast<uint8_t>(luminosidade));
   sensorTamanho.setValue(static_cast<uint8_t>(tamanho));
   if (distancia >= 0) sensorDistancia.setValue(static_cast<uint16_t>(distancia));
-  sensorObstaculo.setState(obstaculo);
+  sensorProximidade.setState(maoProxima);
   if (modo != ultimoModoLuz && sensorModoLuz.setValue(modo)) ultimoModoLuz = modo;
 }

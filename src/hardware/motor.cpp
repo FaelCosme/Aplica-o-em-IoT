@@ -52,6 +52,3 @@ void motorDefinirPosicao(long pos) {
 bool motorEmMovimento() {
   return stepper.distanceToGo() != 0;
 }
-bool motorFechando() {
-  return stepper.speed() < 0 || stepper.distanceToGo() < 0;
-}

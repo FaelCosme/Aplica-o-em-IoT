@@ -22,6 +22,7 @@ static bool aprendizadoEstavaAtivo = false;
 static const char* const modosLuz[] = {"Desligado", "Ao amanhecer", "Ao escurecer"};
 static unsigned int modoLuz = 1; // Ao amanhecer
 static bool movimentoAnterior = false;
+static bool maoProxima = false;
 static int tamanhoSimulado = 1;
 static unsigned long ultimaPublicacaoAmbiente = 0;
 
@@ -41,14 +42,9 @@ static int posicaoParaPorcento(long pos) {
   return (pos - fechada) * 100L / (aberta - fechada);
 }
 
-static bool moverParaLimite(long alvo, const char* emMovimento, const char* noLimite) {
-  if (obstaculoDetectado() && alvo < motorPosicaoAtual()) {
-    Serial.println("[DISTANCIA] Fechamento bloqueado por obstaculo.");
-    return false;
-  }
+static void moverParaLimite(long alvo, const char* emMovimento, const char* noLimite) {
   motorIrPara(alvo);
   comunicacaoPublicarEstado(motorEmMovimento() ? emMovimento : noLimite);
-  return true;
 }
 
 static long porcentoParaPosicao(int pct) {
@@ -129,12 +125,11 @@ void setup() {
 void loop() {
   const unsigned long agora = millis();
   atualizarDistancia(agora);
-  if (obstaculoDetectado() && motorFechando()) {
-    motorPararImediatamente();
-    motorEstavaMovendo = false;
-    comunicacaoPublicarEstado("parado");
-    Serial.println("[DISTANCIA] Motor parado por obstaculo.");
-  }
+  const int distancia = distanciaCentimetros();
+  const bool gestoProximidade = !maoProxima && distancia >= 0 &&
+                                distancia <= DISTANCIA_ACIONAMENTO_CM;
+  if (gestoProximidade) maoProxima = true;
+  if (distancia >= DISTANCIA_REARME_CM) maoProxima = false;
   atualizarMotor();
   atualizarBotoes();
   if (btnLuzApertou()) {
@@ -166,22 +161,23 @@ void loop() {
   if (agora - ultimaPublicacaoAmbiente >= INTERVALO_PUB_HA) {
     ultimaPublicacaoAmbiente = agora;
     comunicacaoPublicarAmbiente(movimento, luminosidadePercentual(),
-                               modosLuz[modoLuz], tamanhoSimulado, distanciaCentimetros(), obstaculoDetectado());
+                               modosLuz[modoLuz], tamanhoSimulado, distancia, maoProxima);
   }
 
   const bool acionarPorLuz = modoLuz != 0 && eventoLuz != EventoLuz::Nenhum;
-  if (novoMovimento || acionarPorLuz) {
-    const bool abrir = !acionarPorLuz ||
+  if (gestoProximidade || novoMovimento || acionarPorLuz) {
+    const bool abrir = gestoProximidade ? motorPosicaoAtual() < posicoesAberta() :
+                       !acionarPorLuz ||
                        (modoLuz == 1 && eventoLuz == EventoLuz::Amanheceu) ||
                        (modoLuz == 2 && eventoLuz == EventoLuz::Escureceu);
     const long alvo = abrir ? posicoesAberta() : posicoesFechada();
     if (!aprendizadoAtivo() &&
         !aprendizadoAntesDaComunicacao && !btn1Aguardando && !toqueBtn1 && !toqueBtn2 &&
         !motorEmMovimento() && posicoesValidas() && motorPosicaoAtual() != alvo) {
-      if (moverParaLimite(alvo, abrir ? "abrindo" : "fechando", abrir ? "aberto" : "fechado")) {
-        Serial.printf("[%s] %s. Alvo: %ld passos.\r\n", abrir ? "ABRIR" : "FECHAR",
-                      acionarPorLuz ? "Transicao de luz" : "Movimento detectado", alvo);
-      }
+      moverParaLimite(alvo, abrir ? "abrindo" : "fechando", abrir ? "aberto" : "fechado");
+      Serial.printf("[%s] %s. Alvo: %ld passos.\r\n", abrir ? "ABRIR" : "FECHAR",
+                    gestoProximidade ? "Gesto de proximidade" :
+                    acionarPorLuz ? "Transicao de luz" : "Movimento detectado", alvo);
     } else {
       Serial.printf("[AUTO] Comando ignorado. Aprendizado=%d, "
                     "motor em movimento=%d, posicao=%ld, alvo=%ld.\r\n",
@@ -219,7 +215,7 @@ void loop() {
     // ================= MODO APRENDIZADO =================
     if (btn1Pressionado() && !btn2Pressionado()) {
       motorJog(+1);
-    } else if (btn2Pressionado() && !btn1Pressionado() && !obstaculoDetectado()) {
+    } else if (btn2Pressionado() && !btn1Pressionado()) {
       motorJog(-1);
     } else {
       motorPararImediatamente();
@@ -258,8 +254,8 @@ void loop() {
     }
 
     // btn2 — fechar
-    if (toqueBtn2 && movimentoAutomaticoDisponivel() &&
-        moverParaLimite(posicoesFechada(), "fechando", "fechado")) {
+    if (toqueBtn2 && movimentoAutomaticoDisponivel()) {
+      moverParaLimite(posicoesFechada(), "fechando", "fechado");
       Serial.printf("[FECHAR] atual=%ld alvo=%ld\r\n",
                     motorPosicaoAtual(), posicoesFechada());
     }

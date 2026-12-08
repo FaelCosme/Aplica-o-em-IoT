@@ -11,5 +11,3 @@ void motorParar();              // desacelera até parar
 long motorPosicaoAtual();
 void motorDefinirPosicao(long pos);
 bool motorEmMovimento();
-
-bool motorFechando();

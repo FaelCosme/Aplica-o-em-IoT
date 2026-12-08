@@ -15,4 +15,4 @@ void comunicacaoPublicarAprendizado(bool ativo);
 typedef void (*CallbackComandoHA)(const char* cmd, int valor);
 void comunicacaoDefinirCallback(CallbackComandoHA cb);
 void comunicacaoPublicarAmbiente(bool movimento, int luminosidade, const char* modo, int tamanho,
-                                int distancia, bool obstaculo);
+                                int distancia, bool maoProxima);

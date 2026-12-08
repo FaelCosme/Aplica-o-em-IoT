@@ -15,7 +15,7 @@ Ajustar uma cortina manual exige que o usuário vá até a janela sempre que qui
 | Motor de passo | Movimenta a cortina para abrir ou fechar. |
 | Sensor PIR | Detecta movimento no ambiente e pode acionar a abertura automática. |
 | Módulo LDR | Mede a luminosidade relativa para automatizar a abertura e o fechamento conforme o modo selecionado. |
-| Sensor ultrassônico HC-SR04 | Mede a distância até um objeto no caminho da cortina. O firmware usa essa leitura para bloquear ou interromper o fechamento. |
+| Sensor ultrassônico HC-SR04 | Detecta a aproximação da mão para abrir ou fechar a cortina sem tocar nos botões. |
 | Botões Abrir, Fechar e Salvar | Abrir e Fechar comandam a cortina localmente. No modo de aprendizado, esses dois botões movimentam o motor e Salvar registra os limites do curso. |
 | Botões Luz e Tamanho | Luz alterna os modos de automação por luminosidade. Tamanho seleciona o curso simulado da cortina. |
 
@@ -25,7 +25,7 @@ O firmware do ESP32 foi escrito em C++ com o framework Arduino e é compilado co
 
 | Arquivo ou módulo | Responsabilidade |
 | --- | --- |
-| [`src/main.cpp`](src/main.cpp) | Coordena os comandos locais e remotos, as regras de automação e a interrupção do fechamento ao detectar um obstáculo. |
+| [`src/main.cpp`](src/main.cpp) | Coordena os comandos locais e remotos, as regras de automação e o acionamento por proximidade. |
 | [`src/hardware/`](src/hardware/) | Lê os botões, o PIR, o LDR e o HC-SR04. Usa a biblioteca AccelStepper para controlar o motor de passo pelo A4988. |
 | [`src/logica/`](src/logica/) | Gerencia a calibração do curso e grava os limites de abertura e fechamento na memória do ESP32. |
 | [`src/rede/comunicacao.cpp`](src/rede/comunicacao.cpp) | Conecta o ESP32 ao Wi-Fi e usa a biblioteca ArduinoHA para receber comandos e publicar o estado da cortina e as leituras dos sensores via MQTT. |
@@ -66,15 +66,17 @@ O botão Tamanho exibe a seleção no monitor serial e no Home Assistant. Cada t
 
 No Home Assistant, o dispositivo **ESP32 Cortina** oferece os botões **Selecionar 1 m**, **Selecionar 2 m** e **Selecionar 3 m** para escolher diretamente o curso. O sensor de tamanho exibe a seleção.
 
-## Teste de obstáculo com HC-SR04
+## Acionamento por proximidade com HC-SR04
 
-O sensor ultrassônico usa TRIG no GPIO 32 e ECHO no GPIO 33. No Wokwi, selecione o HC-SR04 e ajuste a distância. O Home Assistant recebe a última distância válida, em centímetros, e o estado do sensor **Obstáculo no caminho**.
+O sensor ultrassônico usa TRIG no GPIO 32 e ECHO no GPIO 33. Uma leitura válida de até 20 cm aciona a cortina. Se ela estiver aberta, o gesto fecha. Se estiver fechada ou parada no meio do curso, o gesto abre. Gestos durante o movimento ou a calibração são ignorados.
 
-1. Com a cortina aberta, ajuste a distância para 10 cm e tente fechar. O serial deve indicar que o fechamento foi bloqueado.
-2. Ajuste a distância para 100 cm e mande fechar novamente. Durante o movimento, volte para 10 cm para testar a parada.
-3. Remova o obstáculo e dê um novo comando de fechamento.
+No Wokwi, selecione o HC-SR04 e ajuste a distância para testar:
 
-O limite de 20 cm pode ser ajustado em `include/config.h`. Leituras sem eco não bloqueiam o motor. O recurso é demonstrativo. Em uma montagem real, use um divisor de tensão ou conversor de nível no ECHO de 5 V antes de ligá-lo ao ESP32.
+1. Com a cortina fechada, mude de 100 cm para 20 cm. A cortina deve abrir.
+2. Mantenha 20 cm até o motor parar. A cortina deve ficar aberta.
+3. Volte a 100 cm e aproxime novamente para 20 cm. A cortina deve fechar.
+
+Uma leitura válida de pelo menos 25 cm libera o próximo gesto. O Home Assistant recebe a última distância válida e o estado **Mão próxima**. Em uma montagem real, use um divisor de tensão ou conversor de nível no ECHO de 5 V antes de ligá-lo ao ESP32.
 
 ## Credenciais MQTT locais
 
